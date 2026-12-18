@@ -40,9 +40,24 @@ class _CardsListScreenState extends State<CardsListScreen> {
       // TODO 12: delete the document of this card from CardsDb.cards,
       //          wait for Firestore, then: if (!mounted) return;
       //          and the message 'נמחק'
-      await CardsDb.cards.doc(card.id).delete();
+      final ref = CardsDb.cards.doc(card.id);
+      // Bonus: keep the whole document (with createdAt) for "undo".
+      final old = (await ref.get()).data();
+      await ref.delete();
       if (!mounted) return;
-      _showMessage('נמחק');
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('נמחק'),
+          action: old == null
+              ? null
+              : SnackBarAction(
+                  label: 'ביטול',
+                  // set and not add: the card comes back with the same id.
+                  onPressed: () => ref.set(old),
+                ),
+        ),
+      );
     } on FirebaseException catch (e) {
       if (!mounted) return;
       _showMessage('Firestore: ${e.code}');
@@ -92,6 +107,12 @@ class _CardsListScreenState extends State<CardsListScreen> {
                 final cards = [
                   for (final doc in snapshot.data!.docs) BizCard.fromDoc(doc),
                 ];
+                // Bonus: no cards yet
+                if (cards.isEmpty) {
+                  return const Center(
+                    child: Text('אין עדיין כרטיסים. צרו את הראשון!'),
+                  );
+                }
                 // TODO 6: how many cards? for example: '3 כרטיסים בענן'
                 final countText = '${cards.length} כרטיסים בענן';
                 return Column(
